@@ -393,29 +393,30 @@ input::placeholder{opacity:1;color:#7d968b}
 .pc i.em{font-style:normal}
 .pc-par svg{display:block}
 </style>
-<style id="vs-blur-ctrl">
-html.vsb-id .pc-id,
-html.vsb-dob .pc-par>span:nth-child(4) b,
-html.vsb-dob .pc-par>span:nth-child(4) .vage,
-html.vsb-addr .pc-addr [data-f="addr"]{filter:blur(var(--vsb,6px));-webkit-filter:blur(var(--vsb,6px));user-select:none;-webkit-user-select:none;transition:filter .25s ease}
+<style id="vs-lock-css">
+/* ===== কার্ড লক / আনলক (৳৫) ===== */
+.lk{filter:blur(6px);-webkit-filter:blur(6px);user-select:none;-webkit-user-select:none;pointer-events:none}
+.pc-id.lkd{cursor:pointer;user-select:none!important;-webkit-user-select:none!important}
+.pb.b-u{background:linear-gradient(135deg,#f59e0b,#ea580c)!important;box-shadow:0 0 0 2px rgba(245,158,11,.28)!important}
+.fp-id.lkd{cursor:pointer;user-select:none;-webkit-user-select:none}
+.fp-ub{margin:6px 0 0 8px;border:0;border-radius:999px;padding:4px 12px;font:700 12.5px inherit;font-family:inherit;color:#fff;background:linear-gradient(135deg,#f59e0b,#ea580c);cursor:pointer}
+#unlModal{position:fixed;inset:0;z-index:10002;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:16px}
+#unlModal.on{display:flex}
+.unl-box{width:100%;max-width:380px;background:#fff;border-radius:24px;padding:22px 20px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35);animation:unlPop .22s ease both}
+@keyframes unlPop{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+.unl-ic{font-size:46px;line-height:1}
+.unl-t{font-size:18px;font-weight:800;margin:8px 0 2px;background:linear-gradient(90deg,#2563eb,#9333ea);-webkit-background-clip:text;background-clip:text;color:transparent}
+.unl-nm{font-weight:700;color:#1e1b4b;font-size:15px;margin-top:4px}
+.unl-d{background:#f8fafc;border-left:4px solid #3b82f6;border-radius:10px;padding:10px 12px;margin:12px 0;font-size:13.5px;line-height:1.7;color:#334155;text-align:left}
+.unl-d b{color:#b45309}
+.unl-bal{font-size:13.5px;color:#475569;margin-bottom:12px}
+.unl-bal.low{color:#b3261e;font-weight:700}
+.unl-btn{display:block;width:100%;border:0;border-radius:14px;padding:13px;font:700 15.5px inherit;font-family:inherit;cursor:pointer;margin-top:8px;color:#fff}
+.unl-go{background:linear-gradient(90deg,#ea580c,#f59e0b)}
+.unl-rc{background:linear-gradient(90deg,#0e7a5f,#12996f)}
+.unl-no{background:#1e293b}
+.unl-btn:disabled{opacity:.6}
 </style>
-<script>
-/* এডমিন প্যানেল (admin.html) থেকে নিয়ন্ত্রিত ব্লার — সেটিং localStorage থেকে পড়া হয় */
-(function(){
-  var K='vs_admin_blur_v1', root=document.documentElement;
-  function read(){ try{ return JSON.parse(localStorage.getItem(K)||'{}'); }catch(e){ return {}; } }
-  function apply(){
-    var s=read(), on=s.enabled!==false;
-    root.classList.toggle('vsb-id',  on && s.id!==false);
-    root.classList.toggle('vsb-dob', on && s.dob!==false);
-    root.classList.toggle('vsb-addr',on && s.addr!==false);
-    var a=Number(s.amount);
-    root.style.setProperty('--vsb',(a>0?a:6)+'px');
-  }
-  apply();
-  window.addEventListener('storage',function(e){ if(e.key===K||e.key===null) apply(); });
-})();
-</script>
 </head>
 <body>
 <header>
@@ -640,35 +641,93 @@ function addrText(rec){ const r=rec.r,a=rec.a||{};
   return text.split(',').map(s=>s.trim()).filter(Boolean)
     .filter(s=>!/^ওয়ার্ড\s*(নং)?\s*[-–]?\s*[০-৯0-9]+$/.test(s))
     .filter(s=>{ if(seen.has(s)) return false; seen.add(s); return true; }).join(', '); }
-function cardHTML(rec,gi){ const r=rec.r,a=rec.a||{}; const pc=postcodeOf(a), wd=wardOf(rec);
+/* ===== Unlock core: প্রতি কার্ড ৳৫ — আনলক ছাড়া ID / জন্ম তারিখ / ঠিকানা আড়াল ===== */
+const UNLOCK_PRICE=5, UNLOCK_KEY='vs_unlocked_v1';
+const LK_ID='১২৩৪৫৬৭৮৯০১২৩', LK_DOB='০১/০১/১৯৯০', LK_AGE='(৩০ বছর)', LK_ADDR='গ্রাম-নমুনা, ডাকঘর-নমুনা, উপজেলা-নমুনা, জেলা-নমুনা';
+let _unl=null;
+function unlSet(){ if(_unl) return _unl; try{ const a=JSON.parse(localStorage.getItem(UNLOCK_KEY)||'[]'); _unl=new Set(Array.isArray(a)?a.map(String):[]); }catch(e){ _unl=new Set(); } return _unl; }
+function unlSave(){ try{ localStorage.setItem(UNLOCK_KEY,JSON.stringify(Array.from(unlSet()).slice(-20000))); }catch(e){} }
+function isUnlockedNo(no){ return unlSet().has(String(no)); }
+function isUnlocked(rec){ return !!(rec&&rec.r&&isUnlockedNo(rec.r[4])); }
+function bnMoney(n){ return '৳'+String(n).replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[d]); }
+function closeUnl(){ const o=document.getElementById('unlModal'); if(o) o.classList.remove('on'); }
+function askUnlock(no,name){
+  let o=document.getElementById('unlModal');
+  if(!o){ o=document.createElement('div'); o.id='unlModal';
+    o.addEventListener('click',ev=>{ if(ev.target===o) closeUnl(); });
+    document.body.appendChild(o); }
+  if(isUnlockedNo(no)){ afterUnlock(no); return; }
+  const W=window.VSWallet, bal=W?W.balance():0, enough=bal>=UNLOCK_PRICE;
+  o.innerHTML='';
+  const box=document.createElement('div'); box.className='unl-box';
+  const mk=(tag,cls,txt)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; };
+  box.appendChild(mk('div','unl-ic','🔒'));
+  box.appendChild(mk('div','unl-t','কার্ড আনলক করুন'));
+  box.appendChild(mk('div','unl-nm',name||''));
+  const d=mk('div','unl-d'); d.innerHTML='ভোটার নম্বর, জন্ম তারিখ ও ঠিকানা দেখতে এবং কপি/শেয়ার/ডাউনলোড/Voter Slip করতে মাত্র <b></b> দিয়ে আনলক করুন।';
+  d.querySelector('b').textContent=bnMoney(UNLOCK_PRICE); box.appendChild(d);
+  box.appendChild(mk('div','unl-bal'+(enough?'':' low'),enough?('আপনার ব্যালেন্স: '+bnMoney(bal)):('ব্যালেন্স কম — আছে '+bnMoney(bal)+', লাগবে '+bnMoney(UNLOCK_PRICE))));
+  if(enough){
+    const go=mk('button','unl-btn unl-go','🔓 আনলক করুন — '+bnMoney(UNLOCK_PRICE)); go.type='button';
+    go.onclick=()=>{ go.disabled=true; doUnlock(no); };
+    box.appendChild(go);
+  }else{
+    const rc=mk('button','unl-btn unl-rc','💰 ওয়ালেটে টাকা যোগ করুন'); rc.type='button';
+    rc.onclick=()=>{ closeUnl(); if(W&&W.open) W.open(); };
+    box.appendChild(rc);
+  }
+  const no_=mk('button','unl-btn unl-no','বাতিল'); no_.type='button'; no_.onclick=closeUnl; box.appendChild(no_);
+  o.appendChild(box); o.classList.add('on');
+}
+function doUnlock(no){
+  if(isUnlockedNo(no)){ closeUnl(); afterUnlock(no); return; }
+  const W=window.VSWallet;
+  if(!W||!W.spend(UNLOCK_PRICE,'কার্ড আনলক — '+no)){ closeUnl(); toast('❌ ব্যালেন্স কম'); return; }
+  unlSet().add(String(no)); unlSave(); closeUnl();
+  toast('🔓 কার্ড আনলক হয়েছে (−'+bnMoney(UNLOCK_PRICE)+')');
+  afterUnlock(no);
+}
+function afterUnlock(no){
+  document.querySelectorAll('#results .pc').forEach(el=>{ const gi=Number(String(el.id||'').replace('res-','')); const rec=lastResults[gi]; if(rec&&String(rec.r[4])===String(no)) refreshCard(gi); });
+  if(window.__famRedraw) window.__famRedraw();
+}
+async function refreshCard(gi){ const rec=lastResults[gi]; if(!rec||!document.getElementById('res-'+gi)) return;
+  if(!rec._det){ try{ await searcher.loadDetail(rec); }catch(e){} }
+  const cur=document.getElementById('res-'+gi); if(!cur||lastResults[gi]!==rec) return;
+  cur.outerHTML=cardHTML(rec,gi); fillCard(gi,rec); }
+function unlockGi(gi){ const rec=lastResults[Number(gi)]; if(rec) askUnlock(rec.r[4],rec.r[3]); }
+function unlockRec(btn){ unlockGi(btn.dataset.i); }
+function cardHTML(rec,gi){ const r=rec.r,a=rec.a||{}; const ul=isUnlocked(rec); const pc=postcodeOf(a), wd=wardOf(rec);
   const upa=(META.upazilas.find(u=>u.en===a.upa)||{}).bn||'';
   const gc=r[1]==='Male'?'g-m':r[1]==='Female'?'g-f':'g-h';
   const gico=r[1]==='Female'?'👩':r[1]==='Male'?'👨':'🧑';
   return '<article class="pc '+gc+'" id="res-'+gi+'">'
   +'<span class="pc-ribbon">'+bnNum(r[2])+'</span>'
   +'<div class="pc-top"><div class="pc-nm"><h3>'+r[3]+' <span class="gpill">'+genderBn(r[1])+'</span></h3></div>'
-  +'<span class="pc-id" role="button" tabindex="0" title="ক্লিক করে কপি করুন" data-id="'+r[4]+'" onclick="copyId(this)">ID: '+bnNum(r[4])+' 📋</span></div>'
+  +(ul?'<span class="pc-id" role="button" tabindex="0" title="ক্লিক করে কপি করুন" data-id="'+r[4]+'" onclick="copyId(this)">ID: '+bnNum(r[4])+' 📋</span></div>'
+      :'<span class="pc-id lkd" role="button" tabindex="0" title="আনলক করুন" onclick="unlockGi('+gi+')">ID: <span class="lk">'+LK_ID+'</span> 🔒</span></div>')
   +'<div class="pc-par">'
   +'<span>'+ICON.person+'<span><small>পিতা</small><b>'+r[5]+'</b></span></span>'
   +'<span>'+ICON.person+'<span><small>মাতা</small><b>'+r[6]+'</b></span></span>'
   +'<span>'+ICON.bag+'<span><small>পেশা</small><b data-f="pesha">'+(r[7]||'—')+'</b></span></span>'
-  +'<span>'+ICON.cal+'<span><small>জন্ম তারিখ</small><b>'+bnNum(r[8])+'</b> <span class="vage">('+bnNum(r[10])+' বছর)</span></span></span>'
+  +'<span>'+ICON.cal+'<span><small>জন্ম তারিখ</small>'+(ul?'<b>'+bnNum(r[8])+'</b> <span class="vage">('+bnNum(r[10])+' বছর)</span>':'<b class="lk">'+LK_DOB+'</b> <span class="vage lk">'+LK_AGE+'</span>')+'</span></span>'
   +'</div>'
   +'<div class="pc-tiles">'
   +'<div class="pt t-ward">'+ICON.pin+'<span>ওয়ার্ড</span><b>'+(wd?bnNum(wd):'—')+'</b></div>'
   +'<div class="pt t-pc">'+ICON.hash+'<span>কোড</span><b>'+(pc?bnNum(pc):'—')+'</b></div>'
   +'<div class="pt t-po">'+ICON.mail+'<span>ডাকঘর</span><b>'+(poName(a)||'—')+'</b></div>'
   +'</div>'
-  +'<div class="pc-addr">'+ICON.home+'<span><b>ঠিকানা:</b> <span data-f="addr">'+(addrText(rec)||'—')+'</span></span></div>'
+  +'<div class="pc-addr">'+ICON.home+'<span><b>ঠিকানা:</b> '+(ul?'<span data-f="addr">'+(addrText(rec)||'—')+'</span>':'<span data-f="addr" class="lk">'+LK_ADDR+'</span>')+'</span></div>'
   +'<div class="pc-btns">'
   +'<button class="pb b-g" onclick="copyRec(this)" data-i="'+gi+'">📄 সব কপি</button>'
   +'<button class="pb b-g" onclick="shareRec(this)" data-i="'+gi+'">💬 শেয়ার</button>'
   +'<button class="pb b-p" onclick="familyRec(this)" data-i="'+gi+'">👨‍👩‍👧 পরিবার</button>'
   +'<button class="pb b-b" onclick="downloadRec(this)" data-i="'+gi+'">⬇️ ডাউনলোড</button>'
-  +'<button class="pb b-o" onclick="slipRec(this)" data-i="'+gi+'">🎫 Voter Slip</button>'
+  +(ul?'<button class="pb b-o" onclick="slipRec(this)" data-i="'+gi+'">🎫 Voter Slip</button>'
+       :'<button class="pb b-u" onclick="unlockRec(this)" data-i="'+gi+'">🔓 Unlock Card '+bnMoney(UNLOCK_PRICE)+'</button>')
   +'</div>'
   +'</article>'; }
-function copyId(el){ const v=el.dataset.id||''; const done=()=>toast('📋 ID কপি হয়েছে: '+v);
+function copyId(el){ const v=el.dataset.id||''; if(!v||!isUnlockedNo(v)){ toast('🔒 আনলক ছাড়া ID কপি করা যাবে না'); return; } const done=()=>toast('📋 ID কপি হয়েছে: '+v);
   const fb=()=>{ const ta=document.createElement('textarea'); ta.value=v; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); done(); }catch(e){ toast('❌ কপি করা যায়নি'); } ta.remove(); };
   if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(v).then(done, fb); } else fb(); }
 function openFamPop(title){ let o=document.getElementById('famPop');
@@ -679,6 +738,24 @@ function openFamPop(title){ let o=document.getElementById('famPop');
     document.head.appendChild(st); document.body.appendChild(o); }
   o.querySelector('.fp-title').textContent=title; const b=o.querySelector('.fp-body'); b.innerHTML=''; o.classList.add('on'); return b; }
 function famLine(cls,txt){ const d=document.createElement('div'); d.className=cls; d.textContent=txt; return d; }
+function famRow(txt){ const d=document.createElement('div'); d.className='fp-row'; d.textContent=txt; return d; }
+function drawFam(body){ const F=window.__fam; if(!F) return;
+  F.list.forEach(m=>{ const x=m.r; const me=(x[4]===F.meNo); const ul=isUnlockedNo(x[4]);
+    const item=document.createElement('div'); item.className='fp-item'+(me?' me':'');
+    item.appendChild(famLine('fp-nm', x[3]+(me?'  (এই ভোটার)':'')));
+    item.appendChild(famRow('পিতা: '+(x[5]||'—')+'   •   মাতা: '+(x[6]||'—')));
+    const dob=document.createElement('div'); dob.className='fp-row'; dob.appendChild(document.createTextNode('জন্ম: '));
+    const dv=document.createElement('span'); dv.textContent=ul?(x[8]||'—'):LK_DOB; if(!ul) dv.className='lk'; dob.appendChild(dv);
+    dob.appendChild(document.createTextNode('   •   '+genderBn(x[1]))); item.appendChild(dob);
+    const idb=document.createElement('span'); idb.className='fp-id'; idb.setAttribute('role','button');
+    if(ul){ idb.dataset.id=x[4]; idb.textContent='ID: '+bnNum(x[4])+' 📋'; idb.onclick=()=>copyId(idb); item.appendChild(idb); }
+    else{ idb.classList.add('lkd'); idb.appendChild(document.createTextNode('ID: ')); const iv=document.createElement('span'); iv.className='lk'; iv.textContent=LK_ID; idb.appendChild(iv); idb.appendChild(document.createTextNode(' 🔒'));
+      idb.onclick=()=>askUnlock(x[4],x[3]); item.appendChild(idb);
+      const ub=document.createElement('button'); ub.type='button'; ub.className='fp-ub'; ub.textContent='🔓 Unlock '+bnMoney(UNLOCK_PRICE); ub.onclick=()=>askUnlock(x[4],x[3]); item.appendChild(ub); }
+    body.appendChild(item); });
+  if(F.capped) body.appendChild(famLine('fp-msg','প্রায় '+bnNum(F.capped)+' জন মিলেছে, প্রথম '+bnNum(F.list.length)+' জন দেখানো হচ্ছে।')); }
+window.__famRedraw=function(){ const o=document.getElementById('famPop'); if(!o||!o.classList.contains('on')||!window.__fam) return;
+  const b=o.querySelector('.fp-body'), y=b.scrollTop; b.innerHTML=''; drawFam(b); b.scrollTop=y; };
 async function familyRec(btn){ const rec=lastResults[Number(btn.dataset.i)]; if(!rec) return; const r=rec.r;
   const body=openFamPop('পরিবার: '+(r[5]||'—')+' / '+(r[6]||'—'));
   body.appendChild(famLine('fp-msg','খোঁজা হচ্ছে…'));
@@ -688,17 +765,11 @@ async function familyRec(btn){ const rec=lastResults[Number(btn.dataset.i)]; if(
     body.innerHTML='';
     const list=(res&&res.results)||[];
     if(!list.length){ body.appendChild(famLine('fp-msg','এই পরিবারের আর কারও তথ্য পাওয়া যায়নি।')); return; }
-    list.forEach(m=>{ const x=m.r; const me=(x[4]===r[4]);
-      const item=document.createElement('div'); item.className='fp-item'+(me?' me':'');
-      item.appendChild(famLine('fp-nm', x[3]+(me?'  (এই ভোটার)':'')));
-      item.appendChild(famLine('fp-row','পিতা: '+(x[5]||'—')+'   •   মাতা: '+(x[6]||'—')));
-      item.appendChild(famLine('fp-row','জন্ম: '+(x[8]||'—')+'   •   '+genderBn(x[1])));
-      const idb=document.createElement('span'); idb.className='fp-id'; idb.setAttribute('role','button'); idb.dataset.id=x[4]; idb.textContent='ID: '+bnNum(x[4])+' 📋'; idb.onclick=()=>copyId(idb);
-      item.appendChild(idb); body.appendChild(item); });
-    if(res.capped) body.appendChild(famLine('fp-msg','প্রায় '+bnNum(res.capped)+' জন মিলেছে, প্রথম '+bnNum(list.length)+' জন দেখানো হচ্ছে।'));
+    window.__fam={list:list,capped:res.capped,meNo:r[4]};
+    drawFam(body);
   }catch(err){ console.error(err); body.innerHTML=''; body.appendChild(famLine('fp-msg','❌ পরিবারের তথ্য আনা যায়নি।')); }
 }
-async function downloadRec(btn){ const gi=Number(btn.dataset.i); const rec=lastResults[gi]; if(!rec) return;
+async function downloadRec(btn){ const gi=Number(btn.dataset.i); const rec=lastResults[gi]; if(!rec) return; if(!isUnlocked(rec)){ askUnlock(rec.r[4],rec.r[3]); return; }
   if(!rec._det){ try{ await searcher.loadDetail(rec); }catch(e){} fillCard(gi,rec); }
   const el=document.getElementById('res-'+gi); const r=rec.r;
   if(!el || typeof html2canvas==='undefined'){ toast('❌ কার্ড ডাউনলোড করা যায়নি, ইন্টারনেট চেক করুন'); return; }
@@ -712,7 +783,7 @@ async function downloadRec(btn){ const gi=Number(btn.dataset.i); const rec=lastR
   }catch(err){ el.classList.remove('capturing'); console.error(err); toast('❌ কার্ড ডাউনলোড ব্যর্থ'); }
   btn.textContent=old;
 }
-async function shareRec(btn){ const gi=Number(btn.dataset.i); const rec=lastResults[gi]; if(!rec) return;
+async function shareRec(btn){ const gi=Number(btn.dataset.i); const rec=lastResults[gi]; if(!rec) return; if(!isUnlocked(rec)){ askUnlock(rec.r[4],rec.r[3]); return; }
   if(!rec._det){ try{ await searcher.loadDetail(rec); }catch(e){} fillCard(gi,rec); }
   const r=rec.r;
   const txt='নাম: '+r[3]+'\nপিতা: '+r[5]+'\nমাতা: '+r[6]+'\nজন্ম তারিখ: '+r[8]+'\nভোটার নম্বর: '+r[4]+'\nঠিকানা: '+addrText(rec);
@@ -721,7 +792,7 @@ async function shareRec(btn){ const gi=Number(btn.dataset.i); const rec=lastResu
 }
 function fillCard(gi,rec){ if(lastResults[gi]!==rec) return; const el=document.getElementById('res-'+gi); if(!el) return;
   const pe=el.querySelector('[data-f="pesha"]'); if(pe) pe.textContent=rec.r[7]||'—';
-  const ad=el.querySelector('[data-f="addr"]'); if(ad) ad.textContent=addrText(rec)||'—'; }
+  const ad=el.querySelector('[data-f="addr"]'); if(ad && isUnlocked(rec)) ad.textContent=addrText(rec)||'—'; }
 async function hydrate(slice,offset){ const queue=[]; slice.forEach((rec,i)=>{ if(!rec._det) queue.push([rec,offset+i]); });
   let k=0;
   const worker=async()=>{ while(k<queue.length){ const [rec,gi]=queue[k++];
@@ -738,7 +809,7 @@ function renderPage(p){ page=p; const per=50; const total=lastResults.length;
   hydrate(slice,(p-1)*per);
   window.scrollTo({top:$('status').offsetTop-10,behavior:'smooth'});
 }
-async function copyRec(btn){ const rec=lastResults[Number(btn.dataset.i)]; if(rec && !rec._det) await searcher.loadDetail(rec); const r=rec.r,a=rec.a||{};
+async function copyRec(btn){ const rec=lastResults[Number(btn.dataset.i)]; if(rec && !isUnlocked(rec)){ askUnlock(rec.r[4],rec.r[3]); return; } if(rec && !rec._det) await searcher.loadDetail(rec); const r=rec.r,a=rec.a||{};
   const txt='নাম: '+r[3]+'\nপিতার নাম: '+r[5]+'\nমাতার নাম: '+r[6]+'\nজেলা: '+curDistrict.bn+'\nউপজেলা: '+((META.upazilas.find(u=>u.en===a.upa)||{}).bn||'')+'\nইউনিয়ন: '+(a.union_bn||rec.u)+'\nওয়ার্ড: '+(a.ward||'')+'\nভোটার এলাকা: '+(a.name||'')+'\nলিঙ্গ: '+genderBn(r[1])+'\nজন্ম তারিখ: '+r[8]+'\nবয়স: '+r[10]+'\nভোটার নম্বর: '+r[4]+'\nক্রমিক: '+r[2]+'\nপেশা: '+r[7]+'\nডাকঘর: '+(a.post_office||'')+'\nঠিকানা: '+r[11];
   navigator.clipboard.writeText(txt).then(()=>{ const old=btn.textContent; btn.textContent='কপি হয়েছে'; setTimeout(()=>btn.textContent=old,1500); });
 }
@@ -1196,13 +1267,15 @@ async function acZipAll() { AC.list = acData(); AC.p = 0; const b = $('slZip'), 
 <script>
 /* --- adapter: connect the slip code to this page's search results --- */
 (function(){ const _sc=slipCanvas;
-  slipCanvas=async function(v,S){ const rec=v&&v._rec; if(rec&&!rec._det){ try{ await searcher.loadDetail(rec); }catch(e){} } return _sc(v,S); }; })();
+  slipCanvas=async function(v,S){ const rec=v&&v._rec; if(rec&&!isUnlocked(rec)) throw new Error('locked'); if(rec&&!rec._det){ try{ await searcher.loadDetail(rec); }catch(e){} } return _sc(v,S); }; })();
 function toV(rec){ if(rec._v) return rec._v; const r=rec.r;
   const v={_rec:rec,voter_no:bnNum(r[4]),serial_no:bnNum(r[2]),name:r[3],father_name:r[5],mother_name:r[6],birth_date:bnNum(r[8]),gender:genderBn(r[1]),_age:bnNum(r[10])+' বছর'};
   Object.defineProperty(v,'address',{get(){ return addrText(rec)||''; }});
   Object.defineProperty(v,'ward_no',{get(){ const w=wardOf(rec); return w?bnNum(w):''; }});
   rec._v=v; return v; }
-function slipRec(btn){ const gi=Number(btn.dataset.i); if(!lastResults[gi]) return; VIEW=lastResults.map(toV); openSlip(gi); }
+function slipRec(btn){ const gi=Number(btn.dataset.i); const rec=lastResults[gi]; if(!rec) return;
+  if(!isUnlocked(rec)){ askUnlock(rec.r[4],rec.r[3]); return; }
+  const all=lastResults.map(toV); VIEW=all.filter(v=>isUnlocked(v._rec)); openSlip(VIEW.indexOf(all[gi])); }
 </script>
 <style id="premium-card-patch">
 .pc{border:1.5px solid transparent;background:linear-gradient(#fff,#fbfcff) padding-box,linear-gradient(135deg,#f59e0b,#ec4899,#8b5cf6,#06b6d4) border-box;box-shadow:0 8px 24px rgba(79,70,229,.13)!important;border-radius:16px}
@@ -1226,11 +1299,11 @@ function slipRec(btn){ const gi=Number(btn.dataset.i); if(!lastResults[gi]) retu
 
 <!-- ===== VS: তিন-ডট মেনু + ওয়ালেট ===== -->
 <style id="vs-menu-css">
-#vsMenuBtn{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;z-index:90;width:42px;height:42px;border-radius:14px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:transform .15s,background .2s}
+#vsMenuBtn{position:absolute;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));z-index:90;width:42px;height:42px;border-radius:14px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:transform .15s,background .2s}
 #vsMenuBtn:active{transform:scale(.93)}
 #vsMenuBtn.on{background:rgba(255,255,255,.34)}
 #vsMenuBtn span{width:5px;height:5px;border-radius:50%;background:#fff;display:block}
-#vsMenu{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 50px);right:12px;z-index:91;width:244px;padding:8px;border-radius:20px;background:rgba(255,255,255,.9);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(255,255,255,.8);box-shadow:0 18px 44px rgba(15,23,42,.3);transform-origin:top right;opacity:0;transform:scale(.92) translateY(-6px);pointer-events:none;transition:opacity .18s,transform .18s}
+#vsMenu{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 50px);left:max(12px,env(safe-area-inset-left));z-index:91;width:244px;padding:8px;border-radius:20px;background:rgba(255,255,255,.9);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(255,255,255,.8);box-shadow:0 18px 44px rgba(15,23,42,.3);transform-origin:top left;opacity:0;transform:scale(.92) translateY(-6px);pointer-events:none;transition:opacity .18s,transform .18s}
 #vsMenu.on{opacity:1;transform:none;pointer-events:auto}
 #vsMenu button{width:100%;border:0;background:none;font-family:inherit;text-align:left;cursor:pointer;color:#17352b}
 .vsm-bal{display:block;padding:12px 14px;border-radius:14px;margin-bottom:6px;background:linear-gradient(135deg,#0b5563,#12996f);color:#fff!important}
@@ -1371,7 +1444,7 @@ function slipRec(btn){ const gi=Number(btn.dataset.i); if(!lastResults[gi]) retu
     h.forEach(function(x){
       var d=document.createElement('div'); d.className='vh-item';
       var l=document.createElement('div'), t=document.createElement('span'), s=document.createElement('small'), a=document.createElement('b');
-      t.textContent=(x.k==='spend'?'খরচ':'রিচার্জ');
+      t.textContent=(x.k==='spend'?(x.n||'খরচ'):'রিচার্জ');
       s.textContent=new Date(x.t).toLocaleString('bn-BD',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
       a.textContent=(x.k==='spend'?'− ':'+ ')+money(x.a);
       if(x.k==='spend') a.style.color='#b3261e';
@@ -1380,7 +1453,7 @@ function slipRec(btn){ const gi=Number(btn.dataset.i); if(!lastResults[gi]) retu
   }
   function viewHelp(b){
     $('vssTitle').textContent='❓ সাহায্য';
-    b.innerHTML='<ol class="vhelp"><li>মেনু থেকে <b>ওয়ালেট</b> খুলে আপনার <b>Device ID</b> কপি করুন।</li><li>ID টি এডমিনকে পাঠান ও টাকা দিন।</li><li>এডমিন একটি <b>রিচার্জ কোড</b> দেবে — কোডটি ওয়ালেটে বসিয়ে <b>টাকা যোগ করুন</b> চাপুন।</li><li>প্রতিটি কোড শুধু আপনার ডিভাইসে একবারই কাজ করে।</li></ol>'
+    b.innerHTML='<ol class="vhelp"><li>মেনু থেকে <b>ওয়ালেট</b> খুলে আপনার <b>Device ID</b> কপি করুন।</li><li>ID টি এডমিনকে পাঠান ও টাকা দিন।</li><li>এডমিন একটি <b>রিচার্জ কোড</b> দেবে — কোডটি ওয়ালেটে বসিয়ে <b>টাকা যোগ করুন</b> চাপুন।</li><li>প্রতিটি কোড শুধু আপনার ডিভাইসে একবারই কাজ করে।</li><li>কার্ডের তথ্য (ID, জন্ম তারিখ, ঠিকানা) দেখতে <b>🔓 Unlock Card</b> চাপুন — ওয়ালেট থেকে ৳৫ কাটবে। একবার আনলক করলে ওই কার্ড খোলা থাকবে।</li></ol>'
       +'<p class="vw-note">⚠️ ব্রাউজারের ডাটা মুছলে ব্যালেন্স ও Device ID হারিয়ে যেতে পারে।</p>';
   }
 
@@ -1398,6 +1471,7 @@ function slipRec(btn){ const gi=Number(btn.dataset.i); if(!lastResults[gi]) retu
   /* ভবিষ্যৎ ফিচারের জন্য: ব্যালেন্স খরচ করার API */
   window.VSWallet={
     deviceId:devId,
+    open:function(){ openSheet('wallet'); },
     balance:function(){ return loadW().balance; },
     spend:function(amount,reason){
       amount=parseInt(amount,10); var w=loadW();
