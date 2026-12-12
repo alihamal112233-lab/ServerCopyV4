@@ -386,7 +386,47 @@ label{font-size:14px!important}
 input::placeholder{opacity:1;color:#7d968b}
 /* মোবাইলে বাংলা লেখা যেন ভেঙে না যায় */
 .vname,.meta,.info-card span,.result h3{word-break:keep-all;overflow-wrap:anywhere}
+
+/* ===== v8: searchable selects + clean card icons ===== */
+.step{overflow:visible}
+.step>.step-h:first-child{border-radius:14px 14px 0 0}
+.pc i.em{font-style:normal}
+.pc-par svg{display:block}
+.sx{position:relative}
+.step .sx-in{width:100%;border:none;outline:none;background:#fff;padding:12px;font-family:inherit;font-size:14px;font-weight:600;color:#1d4ed8;border-radius:0;box-shadow:none}
+.step .sx-in::placeholder{color:#8fa0c0;font-weight:500}
+.step .sx-in:focus{box-shadow:none;background:#f5f9ff;border:none}
+.sx.open .sx-in{background:#f5f9ff}
+.sx-list{display:none;position:absolute;left:0;right:0;top:100%;z-index:60;max-height:260px;overflow:auto;background:#fff;border:1.5px solid #cfe3d9;border-radius:12px;box-shadow:0 14px 30px rgba(15,23,42,.18);margin-top:4px;padding:4px}
+.sx.open .sx-list{display:block}
+.sx-opt{padding:10px 11px;border-radius:9px;font-size:14px;color:#17352b;cursor:pointer;line-height:1.4}
+.sx-opt:hover,.sx-opt.act{background:#eef4ff}
+.sx-opt.cur{color:#1d4ed8;font-weight:700}
+.sx-empty{padding:10px 11px;font-size:13px;color:#7a8fa6}
 </style>
+<style id="vs-blur-ctrl">
+html.vsb-id .pc-id,
+html.vsb-dob .pc-par>span:nth-child(4) b,
+html.vsb-dob .pc-par>span:nth-child(4) .vage,
+html.vsb-addr .pc-addr [data-f="addr"]{filter:blur(var(--vsb,6px));-webkit-filter:blur(var(--vsb,6px));user-select:none;-webkit-user-select:none;transition:filter .25s ease}
+</style>
+<script>
+/* এডমিন প্যানেল (admin.html) থেকে নিয়ন্ত্রিত ব্লার — সেটিং localStorage থেকে পড়া হয় */
+(function(){
+  var K='vs_admin_blur_v1', root=document.documentElement;
+  function read(){ try{ return JSON.parse(localStorage.getItem(K)||'{}'); }catch(e){ return {}; } }
+  function apply(){
+    var s=read(), on=s.enabled!==false;
+    root.classList.toggle('vsb-id',  on && s.id!==false);
+    root.classList.toggle('vsb-dob', on && s.dob!==false);
+    root.classList.toggle('vsb-addr',on && s.addr!==false);
+    var a=Number(s.amount);
+    root.style.setProperty('--vsb',(a>0?a:6)+'px');
+  }
+  apply();
+  window.addEventListener('storage',function(e){ if(e.key===K||e.key===null) apply(); });
+})();
+</script>
 </head>
 <body>
 <header>
@@ -491,7 +531,7 @@ function buildUnionOptions(){ const upa=(typeof selectedUpaEn==='function'?selec
   unionSel.innerHTML='<option value="">ইউনিয়ন বেছে নিন (যেমন: '+curDistrict.unionExample+')</option>';
   const bnCount={}; META.unions.forEach(u=>bnCount[u.bn]=(bnCount[u.bn]||0)+1);
   META.unions.filter(u=>!upa||u.upa===upa).forEach(u=>{ const o=document.createElement('option'); o.value=u.key;
-    o.textContent=u.bn+(bnCount[u.bn]>1?' — '+u.upa_short:'')+' ('+bnNum(u.count)+')'; unionSel.appendChild(o); });
+    o.textContent=u.bn+(bnCount[u.bn]>1?' — '+u.upa_short:''); unionSel.appendChild(o); });
   if([...unionSel.options].some(o=>o.value===cur)) unionSel.value=cur;
 }
 function refreshWardArea(){ const u=unionSel.value;
@@ -620,14 +660,14 @@ function cardHTML(rec,gi){ const r=rec.r,a=rec.a||{}; const pc=postcodeOf(a), wd
   +'<div class="pc-top"><div class="pc-nm"><h3>'+r[3]+' <span class="gpill">'+genderBn(r[1])+'</span></h3></div>'
   +'<span class="pc-id" role="button" tabindex="0" title="ক্লিক করে কপি করুন" data-id="'+r[4]+'" onclick="copyId(this)">ID: '+bnNum(r[4])+' 📋</span></div>'
   +'<div class="pc-par">'
-  +'<span><i class="em">👤</i><span><small>পিতা</small><b>'+r[5]+'</b></span></span>'
-  +'<span><i class="em">👩</i><span><small>মাতা</small><b>'+r[6]+'</b></span></span>'
-  +'<span><i class="em">💼</i><span><small>পেশা</small><b data-f="pesha">'+(r[7]||'—')+'</b></span></span>'
-  +'<span><i class="em">📅</i><span><small>জন্ম তারিখ</small><b>'+bnNum(r[8])+'</b> <span class="vage">('+bnNum(r[10])+' বছর)</span></span></span>'
+  +'<span>'+ICON.person+'<span><small>পিতা</small><b>'+r[5]+'</b></span></span>'
+  +'<span>'+ICON.person+'<span><small>মাতা</small><b>'+r[6]+'</b></span></span>'
+  +'<span>'+ICON.bag+'<span><small>পেশা</small><b data-f="pesha">'+(r[7]||'—')+'</b></span></span>'
+  +'<span>'+ICON.cal+'<span><small>জন্ম তারিখ</small><b>'+bnNum(r[8])+'</b> <span class="vage">('+bnNum(r[10])+' বছর)</span></span></span>'
   +'</div>'
   +'<div class="pc-tiles">'
   +'<div class="pt t-ward">'+ICON.pin+'<span>ওয়ার্ড</span><b>'+(wd?bnNum(wd):'—')+'</b></div>'
-  +'<div class="pt t-pc">'+ICON.mail+'<span>কোড</span><b>'+(pc?bnNum(pc):'—')+'</b></div>'
+  +'<div class="pt t-pc">'+ICON.hash+'<span>কোড</span><b>'+(pc?bnNum(pc):'—')+'</b></div>'
   +'<div class="pt t-po">'+ICON.mail+'<span>ডাকঘর</span><b>'+(poName(a)||'—')+'</b></div>'
   +'</div>'
   +'<div class="pc-addr">'+ICON.home+'<span><b>ঠিকানা:</b> <span data-f="addr">'+(addrText(rec)||'—')+'</span></span></div>'
@@ -1191,5 +1231,84 @@ function slipRec(btn){ const gi=Number(btn.dataset.i); if(!lastResults[gi]) retu
 </style>
 
 
+
+<script>
+/* ===== searchable dropdowns: বিভাগ / জেলা / উপজেলা / ইউনিয়ন ===== */
+ICON.hash='<svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></svg>';
+(function(){
+  const norm=s=>String(s==null?'':s).normalize('NFC').toLowerCase().replace(/[\u200b-\u200d\ufeff]/g,'').replace(/\s+/g,' ').trim();
+  const nativeValue=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');
+
+  function enhance(id, label){
+    const s=document.getElementById(id); if(!s) return;
+    const wrap=document.createElement('div'); wrap.className='sx';
+    const inp=document.createElement('input'); inp.type='text'; inp.className='sx-in';
+    inp.autocomplete='off'; inp.spellcheck=false; inp.setAttribute('aria-label',label);
+    const list=document.createElement('div'); list.className='sx-list'; list.setAttribute('role','listbox');
+    s.parentNode.insertBefore(wrap,s); wrap.appendChild(inp); wrap.appendChild(list); wrap.appendChild(s);
+    s.style.display='none';
+    const sx={s,inp,list,wrap,open:false};
+
+    function sync(){ if(sx.open) return;
+      const o=s.options[s.selectedIndex];
+      inp.value=(o&&o.value!=='')?o.textContent:'';
+      inp.placeholder=s.options[0]?s.options[0].textContent:''; }
+    function draw(q){
+      const qn=norm(q); list.innerHTML=''; let n=0;
+      for(let i=0;i<s.options.length;i++){
+        const o=s.options[i];
+        if(qn){ if(o.value==='') continue;
+          if(!norm(o.textContent).includes(qn) && !norm(o.value).includes(qn)) continue; }
+        n++;
+        const d=document.createElement('div');
+        d.className='sx-opt'+(i===s.selectedIndex?' cur':'');
+        d.dataset.i=i; d.textContent=o.textContent; list.appendChild(d);
+      }
+      if(!n){ const e=document.createElement('div'); e.className='sx-empty'; e.textContent='কিছু পাওয়া যায়নি — অন্য শব্দ লিখুন'; list.appendChild(e); }
+    }
+    function open(){ if(sx.open) return; sx.open=true; wrap.classList.add('open'); draw(''); }
+    function close(){ if(sx.open){ sx.open=false; wrap.classList.remove('open'); } sync(); }
+    function pick(i){ if(!s.options[i]) return; s.selectedIndex=i; s.dispatchEvent(new Event('change')); close(); inp.blur(); }
+
+    // keep the hidden select's value and the visible text in step, even for programmatic changes
+    Object.defineProperty(s,'value',{configurable:true,
+      get(){ return nativeValue.get.call(this); },
+      set(v){ nativeValue.set.call(this,v); sync(); }});
+    new MutationObserver(sync).observe(s,{childList:true});
+
+    inp.addEventListener('focus',()=>{ open(); inp.select(); });
+    inp.addEventListener('click',open);
+    inp.addEventListener('input',()=>{ if(!sx.open){ sx.open=true; wrap.classList.add('open'); } draw(inp.value); });
+    inp.addEventListener('blur',()=>setTimeout(close,180));
+    inp.addEventListener('keydown',e=>{
+      const items=[...list.querySelectorAll('.sx-opt')];
+      if(e.key==='Escape'){ close(); inp.blur(); }
+      else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        e.preventDefault(); open();
+        let k=items.findIndex(x=>x.classList.contains('act'));
+        k = e.key==='ArrowDown' ? Math.min(items.length-1,k+1) : Math.max(0,k-1);
+        items.forEach(x=>x.classList.remove('act'));
+        if(items[k]){ items[k].classList.add('act'); items[k].scrollIntoView({block:'nearest'}); }
+      }
+      else if(e.key==='Enter'){
+        e.preventDefault();
+        const a=list.querySelector('.sx-opt.act')||list.querySelector('.sx-opt');
+        if(a) pick(Number(a.dataset.i)); else close();
+      }
+    });
+    // mousedown on an option keeps focus in the input so the click lands
+    list.addEventListener('mousedown',e=>e.preventDefault());
+    list.addEventListener('click',e=>{ const d=e.target.closest('.sx-opt'); if(d) pick(Number(d.dataset.i)); });
+    document.addEventListener('mousedown',e=>{ if(!wrap.contains(e.target)) close(); });
+    document.addEventListener('touchstart',e=>{ if(!wrap.contains(e.target)) close(); },{passive:true});
+
+    sync();
+  }
+  enhance('divisionSelect','বিভাগ বেছে নিন');
+  enhance('districtSelect','জেলা বেছে নিন');
+  enhance('upaSelect','উপজেলা বেছে নিন');
+  enhance('f_union','ইউনিয়ন বেছে নিন');
+})();
+</script>
 </body>
 </html>
