@@ -442,7 +442,7 @@ html.vsb-addr .pc-addr [data-f="addr"]{filter:blur(var(--vsb,6px));-webkit-filte
 <div id="userBar"><span aria-hidden="true" class="avatar"><svg fill="none" height="20" stroke="#fff" stroke-linecap="round" stroke-width="2" viewbox="0 0 24 24" width="20"><circle cx="12" cy="8" fill="#fff" r="4" stroke="none"></circle><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5" fill="#fff" stroke="none"></path></svg></span><span id="gateInfo"></span><span style="display:flex;gap:8px;align-items:center"><button id="buyBtn">প্যাকেজ কিনুন</button><button id="loginOpenBtn" style="display:none">লগইন / রেজিস্টার</button><button aria-label="লগআউট" id="logoutBtn" title="লগআউট"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" x2="9" y1="12" y2="12"></line></svg></button></span></div>
 <div class="card search-card sp">
 <div class="sp-head"><span class="ic">⚙️</span><h2>অনুসন্ধান ফিল্টার প্যানেল</h2></div>
-<div class="step s1"><div class="step-h">🌍 ধাপ ১ : বিভাগ নির্বাচন</div><select aria-label="বিভাগ বেছে নিন" id="divisionSelect"></select></div>
+<div class="step s1" id="divisionStep" style="display:none"><div class="step-h">🌍 ধাপ ১ : বিভাগ নির্বাচন</div><select aria-label="বিভাগ বেছে নিন" id="divisionSelect"></select></div>
 <div class="step s2"><div class="step-h">🏛️ ধাপ ২ : জেলা নির্বাচন</div><select aria-label="জেলা বেছে নিন" id="districtSelect"></select></div>
 <div class="step s2" id="datasetStep" style="display:none"><div class="step-h">📂 এলাকা / আসন</div><select aria-label="এলাকা বেছে নিন" id="datasetSelect"></select></div>
 <div class="step s3"><div class="step-h">🏞️ ধাপ ৩ : উপজেলা</div><select aria-label="উপজেলা বেছে নিন" id="upaSelect"></select></div>
@@ -608,7 +608,7 @@ async function runSearch(p){ page=p; const seq=++searchSeq;
   const union=unionSel.value, ward=wardSel.value, area=areaSel.value;
   const dob=vsDob($('f_dob').value), year=enDigits($('f_year').value).replace(/\D/g,'').slice(0,4), vno=enDigits($('f_vno').value).replace(/\D/g,'');
   if(!name&&!father&&!mother&&!union&&!ward&&!area&&!dob&&!year&&!vno&&!gender){ $('status').textContent='কিছু লিখুন বা ফিল্টার বেছে নিন — তাহলেই ফলাফল আসবে'; $('results').innerHTML=''; $('pager').style.display='none'; return; }
-  if(!divisionSel.value || !districtSel.value || !datasetSel.value){ $('status').textContent='আগে বিভাগ ও জেলা নির্বাচন করুন, তারপর অনুসন্ধান করুন'; $('results').innerHTML=''; $('pager').style.display='none'; return; }
+  if(!districtSel.value || !datasetSel.value){ $('status').textContent='আগে জেলা নির্বাচন করুন, তারপর অনুসন্ধান করুন'; $('results').innerHTML=''; $('pager').style.display='none'; return; }
   if(curDistrict.slug !== datasetSel.value){
     await switchDistrict(datasetSel.value, false);
     if(curDistrict.slug !== datasetSel.value){ return; } // load failed
@@ -772,9 +772,8 @@ function refreshDistricts(){
   districtSel.innerHTML='<option value="">জেলা নির্বাচন করুন</option>';
   if(datasetStep) datasetStep.style.display='none';
   if(datasetSel) datasetSel.innerHTML='';
-  if(!curDivision) return;
   const names=[];
-  DISTRICTS.filter(d=>d.division===curDivision).forEach(d=>{
+  DISTRICTS.forEach(d=>{
     const dn=districtNameOf(d); if(!names.includes(dn)) names.push(dn);
   });
   names.forEach(n=>{ const o=document.createElement('option'); o.value=n; o.textContent=n; districtSel.appendChild(o); });
@@ -849,7 +848,8 @@ async function switchDistrict(slug, save){
   $('status').textContent='জেলা: '+dn+' নির্বাচন করা হয়েছে। এখন উপজেলা নির্বাচন করুন।';
 }
 async function selectDistrictName(dn, save){
-  const list=DISTRICTS.filter(d=>d.division===curDivision && districtNameOf(d)===dn);
+  let list=DISTRICTS.filter(d=>(!curDivision || d.division===curDivision) && districtNameOf(d)===dn);
+  if(!list.length) list=DISTRICTS.filter(d=>districtNameOf(d)===dn);
   if(!list.length) return;
   // একাধিক ডাটাসেট থাকলে সবগুলোর meta লোড করে উপজেলা একসাথে দেখাবো
   const seq=++__districtSeq;
@@ -907,6 +907,8 @@ districtSel.onchange=()=>{
   wardSel.innerHTML='<option value="">সব ওয়ার্ড</option>'; areaSel.innerHTML='<option value="">সব এলাকা</option>';
   lastResults=[]; $('results').innerHTML=''; $('pager').style.display='none';
   if(!dn){ $('status').textContent=''; return; }
+  const any=DISTRICTS.find(d=>districtNameOf(d)===dn);
+  if(any) curDivision=any.division;
   selectDistrictName(dn, false);
 };
 datasetSel.onchange=()=>{ if(datasetSel.value) switchDistrict(datasetSel.value, false); };
