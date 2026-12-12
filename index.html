@@ -392,17 +392,6 @@ input::placeholder{opacity:1;color:#7d968b}
 .step>.step-h:first-child{border-radius:14px 14px 0 0}
 .pc i.em{font-style:normal}
 .pc-par svg{display:block}
-.sx{position:relative}
-.step .sx-in{width:100%;border:none;outline:none;background:#fff;padding:12px;font-family:inherit;font-size:14px;font-weight:600;color:#1d4ed8;border-radius:0;box-shadow:none}
-.step .sx-in::placeholder{color:#8fa0c0;font-weight:500}
-.step .sx-in:focus{box-shadow:none;background:#f5f9ff;border:none}
-.sx.open .sx-in{background:#f5f9ff}
-.sx-list{display:none;position:absolute;left:0;right:0;top:100%;z-index:60;max-height:260px;overflow:auto;background:#fff;border:1.5px solid #cfe3d9;border-radius:12px;box-shadow:0 14px 30px rgba(15,23,42,.18);margin-top:4px;padding:4px}
-.sx.open .sx-list{display:block}
-.sx-opt{padding:10px 11px;border-radius:9px;font-size:14px;color:#17352b;cursor:pointer;line-height:1.4}
-.sx-opt:hover,.sx-opt.act{background:#eef4ff}
-.sx-opt.cur{color:#1d4ed8;font-weight:700}
-.sx-empty{padding:10px 11px;font-size:13px;color:#7a8fa6}
 </style>
 <style id="vs-blur-ctrl">
 html.vsb-id .pc-id,
@@ -442,7 +431,7 @@ html.vsb-addr .pc-addr [data-f="addr"]{filter:blur(var(--vsb,6px));-webkit-filte
 <div id="userBar"><span aria-hidden="true" class="avatar"><svg fill="none" height="20" stroke="#fff" stroke-linecap="round" stroke-width="2" viewbox="0 0 24 24" width="20"><circle cx="12" cy="8" fill="#fff" r="4" stroke="none"></circle><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5" fill="#fff" stroke="none"></path></svg></span><span id="gateInfo"></span><span style="display:flex;gap:8px;align-items:center"><button id="buyBtn">প্যাকেজ কিনুন</button><button id="loginOpenBtn" style="display:none">লগইন / রেজিস্টার</button><button aria-label="লগআউট" id="logoutBtn" title="লগআউট"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" x2="9" y1="12" y2="12"></line></svg></button></span></div>
 <div class="card search-card sp">
 <div class="sp-head"><span class="ic">⚙️</span><h2>অনুসন্ধান ফিল্টার প্যানেল</h2></div>
-<div class="step s1" id="divisionStep" style="display:none"><div class="step-h">🌍 ধাপ ১ : বিভাগ নির্বাচন</div><select aria-label="বিভাগ বেছে নিন" id="divisionSelect"></select></div>
+<div class="step s1" id="divisionStep"><div class="step-h">🌍 ধাপ ১ : বিভাগ নির্বাচন</div><select aria-label="বিভাগ বেছে নিন" id="divisionSelect"></select></div>
 <div class="step s2"><div class="step-h">🏛️ ধাপ ২ : জেলা নির্বাচন</div><select aria-label="জেলা বেছে নিন" id="districtSelect"></select></div>
 <div class="step s2" id="datasetStep" style="display:none"><div class="step-h">📂 এলাকা / আসন</div><select aria-label="এলাকা বেছে নিন" id="datasetSelect"></select></div>
 <div class="step s3"><div class="step-h">🏞️ ধাপ ৩ : উপজেলা</div><select aria-label="উপজেলা বেছে নিন" id="upaSelect"></select></div>
@@ -773,7 +762,7 @@ function refreshDistricts(){
   if(datasetStep) datasetStep.style.display='none';
   if(datasetSel) datasetSel.innerHTML='';
   const names=[];
-  DISTRICTS.forEach(d=>{
+  DISTRICTS.filter(d=>!curDivision || d.division===curDivision).forEach(d=>{
     const dn=districtNameOf(d); if(!names.includes(dn)) names.push(dn);
   });
   names.forEach(n=>{ const o=document.createElement('option'); o.value=n; o.textContent=n; districtSel.appendChild(o); });
@@ -790,7 +779,7 @@ function setUpaPlaceholder(n){
 let __upaSlugMap={}; // value "slug||upaEn" -> {slug, upaEn}
 
 function selectedUpaEn(){ const v=upaSel.value; if(!v) return ''; if(__upaSlugMap[v]) return __upaSlugMap[v].upaEn; if(v.includes('||')) return v.split('||').slice(1).join('||'); return v; }
-refreshDivisions(); refreshDistricts(); divisionSel.value=curDivision; districtSel.value=districtNameOf(curDistrict); refreshDatasets(curDistrict.slug);
+refreshDivisions(); curDivision=''; divisionSel.value=''; refreshDistricts(); districtSel.value=districtNameOf(curDistrict); refreshDatasets(curDistrict.slug);
 setUpaPlaceholder((META.upazilas||[]).length);
 let __districtSeq=0;
 function loadScriptFile(name){ return new Promise((resolve)=>{ const s=document.createElement('script'); s.src=name; s.onload=()=>resolve(true); s.onerror=()=>resolve(false); document.head.appendChild(s); }); }
@@ -1234,84 +1223,7 @@ function slipRec(btn){ const gi=Number(btn.dataset.i); if(!lastResults[gi]) retu
 
 
 
-<script>
-/* ===== searchable dropdowns: বিভাগ / জেলা / উপজেলা / ইউনিয়ন ===== */
-ICON.hash='<svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></svg>';
-(function(){
-  const norm=s=>String(s==null?'':s).normalize('NFC').toLowerCase().replace(/[\u200b-\u200d\ufeff]/g,'').replace(/\s+/g,' ').trim();
-  const nativeValue=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');
 
-  function enhance(id, label){
-    const s=document.getElementById(id); if(!s) return;
-    const wrap=document.createElement('div'); wrap.className='sx';
-    const inp=document.createElement('input'); inp.type='text'; inp.className='sx-in';
-    inp.autocomplete='off'; inp.spellcheck=false; inp.setAttribute('aria-label',label);
-    const list=document.createElement('div'); list.className='sx-list'; list.setAttribute('role','listbox');
-    s.parentNode.insertBefore(wrap,s); wrap.appendChild(inp); wrap.appendChild(list); wrap.appendChild(s);
-    s.style.display='none';
-    const sx={s,inp,list,wrap,open:false};
-
-    function sync(){ if(sx.open) return;
-      const o=s.options[s.selectedIndex];
-      inp.value=(o&&o.value!=='')?o.textContent:'';
-      inp.placeholder=s.options[0]?s.options[0].textContent:''; }
-    function draw(q){
-      const qn=norm(q); list.innerHTML=''; let n=0;
-      for(let i=0;i<s.options.length;i++){
-        const o=s.options[i];
-        if(qn){ if(o.value==='') continue;
-          if(!norm(o.textContent).includes(qn) && !norm(o.value).includes(qn)) continue; }
-        n++;
-        const d=document.createElement('div');
-        d.className='sx-opt'+(i===s.selectedIndex?' cur':'');
-        d.dataset.i=i; d.textContent=o.textContent; list.appendChild(d);
-      }
-      if(!n){ const e=document.createElement('div'); e.className='sx-empty'; e.textContent='কিছু পাওয়া যায়নি — অন্য শব্দ লিখুন'; list.appendChild(e); }
-    }
-    function open(){ if(sx.open) return; sx.open=true; wrap.classList.add('open'); draw(''); }
-    function close(){ if(sx.open){ sx.open=false; wrap.classList.remove('open'); } sync(); }
-    function pick(i){ if(!s.options[i]) return; s.selectedIndex=i; s.dispatchEvent(new Event('change')); close(); inp.blur(); }
-
-    // keep the hidden select's value and the visible text in step, even for programmatic changes
-    Object.defineProperty(s,'value',{configurable:true,
-      get(){ return nativeValue.get.call(this); },
-      set(v){ nativeValue.set.call(this,v); sync(); }});
-    new MutationObserver(sync).observe(s,{childList:true});
-
-    inp.addEventListener('focus',()=>{ open(); inp.select(); });
-    inp.addEventListener('click',open);
-    inp.addEventListener('input',()=>{ if(!sx.open){ sx.open=true; wrap.classList.add('open'); } draw(inp.value); });
-    inp.addEventListener('blur',()=>setTimeout(close,180));
-    inp.addEventListener('keydown',e=>{
-      const items=[...list.querySelectorAll('.sx-opt')];
-      if(e.key==='Escape'){ close(); inp.blur(); }
-      else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-        e.preventDefault(); open();
-        let k=items.findIndex(x=>x.classList.contains('act'));
-        k = e.key==='ArrowDown' ? Math.min(items.length-1,k+1) : Math.max(0,k-1);
-        items.forEach(x=>x.classList.remove('act'));
-        if(items[k]){ items[k].classList.add('act'); items[k].scrollIntoView({block:'nearest'}); }
-      }
-      else if(e.key==='Enter'){
-        e.preventDefault();
-        const a=list.querySelector('.sx-opt.act')||list.querySelector('.sx-opt');
-        if(a) pick(Number(a.dataset.i)); else close();
-      }
-    });
-    // mousedown on an option keeps focus in the input so the click lands
-    list.addEventListener('mousedown',e=>e.preventDefault());
-    list.addEventListener('click',e=>{ const d=e.target.closest('.sx-opt'); if(d) pick(Number(d.dataset.i)); });
-    document.addEventListener('mousedown',e=>{ if(!wrap.contains(e.target)) close(); });
-    document.addEventListener('touchstart',e=>{ if(!wrap.contains(e.target)) close(); },{passive:true});
-
-    sync();
-  }
-  enhance('divisionSelect','বিভাগ বেছে নিন');
-  enhance('districtSelect','জেলা বেছে নিন');
-  enhance('upaSelect','উপজেলা বেছে নিন');
-  enhance('f_union','ইউনিয়ন বেছে নিন');
-})();
-</script>
 <!-- ===== VS: তিন-ডট মেনু + ওয়ালেট ===== -->
 <style id="vs-menu-css">
 #vsMenuBtn{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;z-index:90;width:42px;height:42px;border-radius:14px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:transform .15s,background .2s}
